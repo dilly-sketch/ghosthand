@@ -35,6 +35,8 @@ class GhostApp : Application() {
 
 class MainActivity : ComponentActivity() {
 
+    private var woodokuBlastHalfResolution = false
+
     private val projectionLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { res ->
@@ -55,7 +57,7 @@ class MainActivity : ComponentActivity() {
 
         // Start the visible player controls before starting screen capture. This
         // makes an accessibility/overlay problem visible instead of failing silently.
-        player.startSmartPlay()
+        player.startSmartPlay(woodokuBlastHalfResolution)
 
         val i = Intent(this, AgentCaptureService::class.java)
             .putExtra(AgentCaptureService.EXTRA_RESULT_CODE, res.resultCode)
@@ -73,7 +75,8 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    fun requestProjection() {
+    fun requestProjection(woodokuBlastHalfResolution: Boolean = false) {
+        this.woodokuBlastHalfResolution = woodokuBlastHalfResolution
         val mgr = getSystemService(MediaProjectionManager::class.java)
         // Android 14+ otherwise offers app-window sharing. An app-only capture
         // is cropped/centered by MediaProjection, but Smart Play gestures target
@@ -91,9 +94,15 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        woodokuBlastHalfResolution = savedInstanceState?.getBoolean("woodokuBlastHalfResolution") ?: false
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         setContent { GhostHandRoot() }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean("woodokuBlastHalfResolution", woodokuBlastHalfResolution)
+        super.onSaveInstanceState(outState)
     }
 }
 

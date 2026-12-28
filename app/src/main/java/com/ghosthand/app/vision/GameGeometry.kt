@@ -16,8 +16,8 @@ object GameGeometry {
     // Prefer the explicit outer frame for Woodoku-style 8x8 boards.
     // The line detector can mistake internal grid seams for the board edges
     // and return a plausible-looking but incorrect 10x6 (or similar) grid.
-    fun calibrate(bmp: Bitmap): Geo? =
-        calibrateFramedSquare(bmp) ?: calibrateGridLines(bmp)
+    fun calibrate(bmp: Bitmap, framedOnly: Boolean = false): Geo? =
+        calibrateFramedSquare(bmp) ?: if (framedOnly) null else calibrateGridLines(bmp)
 
     /**
      * Original line-based calibration. Kept as the first choice for games that

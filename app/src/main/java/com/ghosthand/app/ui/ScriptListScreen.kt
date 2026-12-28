@@ -33,6 +33,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -47,6 +48,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -72,6 +74,7 @@ fun ScriptListScreen(open: (String) -> Unit) {
     var items by remember { mutableStateOf(ScriptStore.list()) }
     var serviceOn by remember { mutableStateOf(AutoPlayerService.instance != null) }
     var confirmDelete by remember { mutableStateOf<Script?>(null) }
+    var woodokuBlastHalfResolution by rememberSaveable { mutableStateOf(false) }
     val running by AutoPlayerService.isRunning.collectAsState()
     val status by AutoPlayerService.statusText.collectAsState()
 
@@ -113,7 +116,7 @@ fun ScriptListScreen(open: (String) -> Unit) {
                     Toast.makeText(ctx, "Enable GhostHand in Accessibility first", Toast.LENGTH_SHORT).show()
                     return@clickable
                 }
-                act.requestProjection()
+                act.requestProjection(woodokuBlastHalfResolution)
             }
         ) {
             Column(Modifier.padding(14.dp)) {
@@ -129,6 +132,14 @@ fun ScriptListScreen(open: (String) -> Unit) {
                 Text("Watches the screen, reads the board, places the best pieces,\nsees ads/reward popups through to the end.",
                     color = Muted, fontSize = 10.sp, fontFamily = Mono, lineHeight = 14.sp)
             }
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(
+                checked = woodokuBlastHalfResolution,
+                onCheckedChange = { woodokuBlastHalfResolution = it },
+                enabled = !running
+            )
+            Text("Woodoku Blast: 2:1 display correction", color = Muted, fontSize = 12.sp)
         }
         Spacer(Modifier.height(10.dp))
 

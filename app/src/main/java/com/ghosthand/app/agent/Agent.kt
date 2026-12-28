@@ -122,7 +122,7 @@ class Agent(
         var geo = geoCache
         if (geo == null) {
             onStatus("Grid: scanning")
-            geo = GameGeometry.calibrate(bmp)
+            geo = GameGeometry.calibrate(bmp, framedOnly = motor.usesWoodokuBlastHalfResolution())
             if (geo == null) {
                 onStatus("Grid: no lines")
                 return false
@@ -190,7 +190,8 @@ class Agent(
         val totalAttempts = PROBES.size + 1
         for (attempt in 0 until totalAttempts) {
             val probe = if (attempt == 0) 0f to 0f else PROBES[attempt - 1]
-            val adj = Adj(base.x + probe.first, base.y + probe.second)
+            val gain = if (woodokuHalfResolution) 2f else 1f
+            val adj = Adj(base.x + probe.first / gain, base.y + probe.second / gain)
             val rawX = (woodokuTarget?.first ?: anchorX) + adj.x * cell
             val rawY = (woodokuTarget?.second ?: anchorY) + adj.y * cell
             if (woodokuHalfResolution &&
