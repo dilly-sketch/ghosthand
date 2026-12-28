@@ -211,7 +211,7 @@ class Agent(
             motor.drag(
                 grabX / reading.bmpW, grabY / reading.bmpH,
                 dropX / reading.bmpW, dropY / reading.bmpH,
-                ms = 1000
+                ms = if (woodokuHalfResolution) 6000 else 1000
             )
             motor.idle(700)
 

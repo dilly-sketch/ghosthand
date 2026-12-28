@@ -274,7 +274,8 @@ class AutoPlayerService : AccessibilityService() {
                     lineTo(endX, endY)
                 }
 
-                dispatch(path, ms.coerceIn(500, 1800))
+                val maxDuration = if (woodokuBlastHalfResolution) 6000L else 1800L
+                dispatch(path, ms.coerceIn(500L, maxDuration))
                 delay(220)
             }
             override fun isFrameAligned(frameWidth: Int, frameHeight: Int): Boolean {
