@@ -2,6 +2,8 @@
 package com.ghosthand.app.agent
 
 import android.graphics.Bitmap
+import android.util.Log
+import com.ghosthand.app.BuildConfig
 import com.ghosthand.app.solver.BlockSolver
 import com.ghosthand.app.vision.BoardReader
 import com.ghosthand.app.vision.GameGeometry
@@ -146,6 +148,10 @@ class Agent(
             return false
         }
         val traySummary = reading.pieces.joinToString(", ") { "${it.w}x${it.h}" }
+        if (BuildConfig.DEBUG) {
+            Log.d("GhostHandAgent", "grid=$geo frame=${reading.bmpW}x${reading.bmpH} " +
+                "pieces=${reading.pieces}")
+        }
         onStatus("Tray ${reading.pieces.size}: $traySummary")
         val solver = BlockSolver(geo.cols, geo.rows)
         val moves = solver.solve(reading.grid, reading.pieces)
@@ -197,6 +203,11 @@ class Agent(
             }
             val dropX = rawX.coerceIn(2f, reading.bmpW - 3f)
             val dropY = rawY.coerceIn(2f, reading.bmpH - 3f)
+            if (BuildConfig.DEBUG) {
+                Log.d("GhostHandAgent", "woodokuHalfResolution=$woodokuHalfResolution " +
+                    "move=${m.pieceIdx}:${m.x},${m.y} attempt=$attempt " +
+                    "grab=$grabX,$grabY drop=$dropX,$dropY")
+            }
 
             onStatus("Plan p${m.pieceIdx + 1} -> c${m.x + 1} r${m.y + 1} #${attempt + 1}")
             motor.drag(
