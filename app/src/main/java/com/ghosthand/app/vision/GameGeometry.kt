@@ -17,7 +17,7 @@ object GameGeometry {
     // The line detector can mistake internal grid seams for the board edges
     // and return a plausible-looking but incorrect 10x6 (or similar) grid.
     fun calibrate(bmp: Bitmap, framedOnly: Boolean = false): Geo? =
-        calibrateFramedSquare(bmp) ?: if (framedOnly) null else calibrateGridLines(bmp)
+        calibrateFramedSquare(bmp, framedOnly) ?: if (framedOnly) null else calibrateGridLines(bmp)
 
     /**
      * Original line-based calibration. Kept as the first choice for games that
@@ -66,7 +66,7 @@ object GameGeometry {
      * one dark surface and the only reliable geometry is the luminous outer
      * frame. Find that frame, then divide its square interior into 8 x 8 cells.
      */
-    private fun calibrateFramedSquare(bmp: Bitmap): Geo? {
+    private fun calibrateFramedSquare(bmp: Bitmap, woodokuBlast: Boolean): Geo? {
         val w = bmp.width
         val h = bmp.height
         if (w < 180 || h < 300) return null
@@ -113,9 +113,9 @@ object GameGeometry {
         }
 
         val topLo = (h * 0.18f).toInt().coerceAtLeast(3)
-        val topHi = (h * 0.45f).toInt().coerceAtMost(h - 3)
-        val bottomLo = (h * 0.58f).toInt().coerceAtLeast(3)
-        val bottomHi = (h * 0.78f).toInt().coerceAtMost(h - 3)
+        val topHi = (h * if (woodokuBlast) 0.26f else 0.45f).toInt().coerceAtMost(h - 3)
+        val bottomLo = (h * if (woodokuBlast) 0.62f else 0.58f).toInt().coerceAtLeast(3)
+        val bottomHi = (h * if (woodokuBlast) 0.74f else 0.78f).toInt().coerceAtMost(h - 3)
         if (topHi <= topLo || bottomHi <= bottomLo) return null
 
         val separation = (w * 0.015f).roundToInt().coerceIn(6, 14)
@@ -194,6 +194,7 @@ object GameGeometry {
 
                 val rails = findVerticalRails(top, bottom) ?: continue
                 val width = (rails.right - rails.left).toFloat()
+                if (woodokuBlast && width < w * 0.90f) continue
                 // A strong internal row can otherwise beat the actual top
                 // frame even though its rectangle is visibly non-square.
                 if (abs(width - height) > width * 0.08f) continue
