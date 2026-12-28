@@ -142,7 +142,8 @@ class Agent(
         }
 
         onStatus("Tray: reading pieces")
-        val reading = reader.read(bmp, geo) ?: run {
+        val woodokuHalfResolution = motor.usesWoodokuBlastHalfResolution()
+        val reading = reader.read(bmp, geo, woodokuHalfResolution) ?: run {
             onStatus("Tray: no pieces — ${reader.lastTrayDiagnostic}")
             // Tray is empty/animating between sets; keep the grid calibration.
             return false
@@ -165,16 +166,16 @@ class Agent(
         // One move per fresh board read; re-solve after each placement.
         val m = moves.first()
         val piece = reading.pieces[m.pieceIdx]
+        val slot = piece.slotIndex.takeIf { it in 0..2 } ?: m.pieceIdx
         val key = piece.w to piece.h
-        val grabX = if (piece.grabX.isFinite()) piece.grabX else traySlot(reading, m.pieceIdx).first
-        val grabY = if (piece.grabY.isFinite()) piece.grabY else traySlot(reading, m.pieceIdx).second
+        val grabX = if (piece.grabX.isFinite()) piece.grabX else traySlot(reading, slot).first
+        val grabY = if (piece.grabY.isFinite()) piece.grabY else traySlot(reading, slot).second
 
         // Aim the grabbed tile at its corresponding target cell. The game may
         // lift the selected piece away from the finger; adj accounts for that.
         val cell = geo.cell.toFloat()
         val anchorX = geo.ox + (m.x + piece.anchorCellX + 0.5f) * cell
         val anchorY = geo.oy + (m.y + piece.anchorCellY + 0.5f) * cell
-        val woodokuHalfResolution = motor.usesWoodokuBlastHalfResolution()
         val woodokuTarget = if (woodokuHalfResolution) {
             WoodokuPlacement.target(
                 grabX, grabY, geo.ox.toFloat(), geo.oy.toFloat(), cell,
@@ -210,7 +211,7 @@ class Agent(
                     "grab=$grabX,$grabY drop=$dropX,$dropY")
             }
 
-            onStatus("Plan p${m.pieceIdx + 1} -> c${m.x + 1} r${m.y + 1} #${attempt + 1}")
+            onStatus("Plan p${slot + 1} -> c${m.x + 1} r${m.y + 1} #${attempt + 1}")
             motor.drag(
                 grabX / reading.bmpW, grabY / reading.bmpH,
                 dropX / reading.bmpW, dropY / reading.bmpH,

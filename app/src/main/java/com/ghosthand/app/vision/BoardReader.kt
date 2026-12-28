@@ -17,7 +17,8 @@ class BoardReader {
         val grabY: Float = Float.NaN,
         // That pickup tile's coordinate inside the piece's normalized shape.
         val anchorCellX: Int = 0,
-        val anchorCellY: Int = 0
+        val anchorCellY: Int = 0,
+        val slotIndex: Int = -1
     )
 
     data class Reading(
@@ -55,9 +56,9 @@ class BoardReader {
         return Piece(name, cells, rows[0].length, rows.size)
     }
 
-        fun read(bmp: Bitmap, geo: GameGeometry.Geo): Reading? {
+    fun read(bmp: Bitmap, geo: GameGeometry.Geo, woodokuBlast: Boolean = false): Reading? {
         val grid = readGrid(bmp, geo)
-        val tray = readTray(bmp, geo) ?: return null
+        val tray = readTray(bmp, geo, woodokuBlast) ?: return null
         return Reading(grid, tray, geo, bmp.width, bmp.height)
     }
 
@@ -97,14 +98,14 @@ class BoardReader {
     var lastTrayDiagnostic: String = "not scanned"
         private set
 
-    private fun readTray(bmp: Bitmap, geo: GameGeometry.Geo): List<Piece>? {
-        val bands = readTrayByBands(bmp, geo)
+    private fun readTray(bmp: Bitmap, geo: GameGeometry.Geo, woodokuBlast: Boolean): List<Piece>? {
+        val bands = readTrayByBands(bmp, geo, woodokuBlast)
         if (bands != null) {
             lastTrayDiagnostic = "bands: " + bands.joinToString { "${it.w}x${it.h}/${it.cells.size}" }
             return bands
         }
 
-        val components = readTrayByComponents(bmp, geo)
+        val components = readTrayByComponents(bmp, geo, woodokuBlast)
         if (components != null) {
             lastTrayDiagnostic = "components: " + components.joinToString { "${it.w}x${it.h}/${it.cells.size}" }
             return components
@@ -190,12 +191,12 @@ class BoardReader {
         return distance >= 42 && chroma >= 22
     }
 
-    private fun readTrayByBands(bmp: Bitmap, geo: GameGeometry.Geo): List<Piece>? {
+    private fun readTrayByBands(bmp: Bitmap, geo: GameGeometry.Geo, woodokuBlast: Boolean): List<Piece>? {
         val boardBottom = geo.oy + geo.rows * geo.cell
         val y0 = (boardBottom + geo.cell * 0.45f).toInt().coerceAtLeast(0)
         val y1 = minOf(
             (boardBottom + geo.cell * 3.1f).toInt(),
-            (bmp.height * 0.88f).toInt(),
+            (bmp.height * if (woodokuBlast) 0.85f else 0.88f).toInt(),
             bmp.height
         )
         if (y1 - y0 < geo.cell * 0.7f) return null
@@ -290,12 +291,12 @@ class BoardReader {
                 if (known != null) {
                     Piece(
                         known.name, known.cells, known.w, known.h,
-                        grabX, grabY, anchorX, anchorY
+                        grabX, grabY, anchorX, anchorY, slot
                     )
                 } else {
                     Piece(
                         "slot$slot", normalized.toList(), width, height,
-                        grabX, grabY, anchorX, anchorY
+                        grabX, grabY, anchorX, anchorY, slot
                     )
                 }
             )
@@ -398,10 +399,13 @@ class BoardReader {
     }
 
     /** Original connected-component reader retained as a fallback. */
-    private fun readTrayByComponents(bmp: Bitmap, geo: GameGeometry.Geo): List<Piece>? {
+    private fun readTrayByComponents(bmp: Bitmap, geo: GameGeometry.Geo, woodokuBlast: Boolean): List<Piece>? {
         val boardBottom = geo.oy + geo.rows * geo.cell
         val y0 = (boardBottom + geo.cell * 0.25f).toInt().coerceAtLeast(0)
-        val y1 = (y0 + geo.cell * 2.8f).toInt().coerceAtMost(bmp.height)
+        val y1 = minOf(
+            (y0 + geo.cell * 2.8f).toInt(),
+            if (woodokuBlast) (bmp.height * 0.85f).toInt() else bmp.height
+        )
         val x0 = (geo.ox - geo.cell * 0.4f).toInt().coerceAtLeast(0)
         val x1 = (geo.ox + geo.cols * geo.cell + geo.cell * 0.4f)
             .toInt().coerceAtMost(bmp.width)
@@ -552,12 +556,12 @@ class BoardReader {
                 if (known != null) {
                     Piece(
                         known.name, known.cells, known.w, known.h,
-                        grabX, grabY, anchorCellX, anchorCellY
+                        grabX, grabY, anchorCellX, anchorCellY, slot
                     )
                 } else {
                     Piece(
                         "slot$slot", normalized.toList(), width, height,
-                        grabX, grabY, anchorCellX, anchorCellY
+                        grabX, grabY, anchorCellX, anchorCellY, slot
                     )
                 }
             )
