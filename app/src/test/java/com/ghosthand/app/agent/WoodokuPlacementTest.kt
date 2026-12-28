@@ -14,12 +14,21 @@ class WoodokuPlacementTest {
     }
 
     @Test
-    fun horizontalPieceMatchesMeasuredLineClear() {
+    fun horizontalPieceTargetsCenterUsingMeasuredMovementGain() {
         val (x, y) = WoodokuPlacement.target(
             115f, 1155f, 20f, 323f, 85f, 3, 0, 2, 1, 0, 0
         )
-        assertEquals(229f, x, 2f)
+        assertEquals(239.6f, x, 0.1f)
         assertEquals(886f, y, 3f)
+    }
+
+    @Test
+    fun squareFromCenterSlotAimsForLeftBoardEdge() {
+        val (x, y) = WoodokuPlacement.target(
+            167.5f, 554.5f, 10f, 157f, 41f, 0, 3, 2, 2, 0, 0
+        )
+        assertEquals(99.6f, x, 0.1f)
+        assertEquals(515.75f, y, 0.1f)
     }
 
     @Test

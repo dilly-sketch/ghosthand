@@ -110,7 +110,7 @@ fun ScriptListScreen(open: (String) -> Unit) {
         Surface(
             shape = RoundedCornerShape(12.dp),
             color = CardHi, border = BorderStroke(1.dp, Amber),
-            modifier = Modifier.fillMaxWidth().clickable {
+            modifier = Modifier.fillMaxWidth().clickable(enabled = !running) {
                 val act = ctx as? MainActivity ?: return@clickable
                 if (AutoPlayerService.instance == null) {
                     Toast.makeText(ctx, "Enable GhostHand in Accessibility first", Toast.LENGTH_SHORT).show()

@@ -27,6 +27,7 @@ import android.widget.Toast
 import com.ghosthand.app.agent.Agent
 import com.ghosthand.app.agent.AdSentinel
 import com.ghosthand.app.agent.AgentBus
+import com.ghosthand.app.agent.AgentCaptureService
 import com.ghosthand.app.agent.Motor
 import com.ghosthand.app.vision.Ocr
 import com.ghosthand.app.vision.ScreenClassifier
@@ -307,6 +308,7 @@ class AutoPlayerService : AccessibilityService() {
                 statusText.value = "Smart Play error: ${e.message ?: e.javaClass.simpleName}"
                 android.util.Log.e("GhostHand", "Smart Play agent crashed", e)
             } finally {
+                stopService(Intent(this@AutoPlayerService, AgentCaptureService::class.java))
                 isRunning.value = false
                 paused.value = false
                 main.post { hidePill() }

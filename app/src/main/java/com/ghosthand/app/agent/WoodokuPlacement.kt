@@ -1,8 +1,10 @@
 package com.ghosthand.app.agent
 
 internal object WoodokuPlacement {
-    // Measured for Woodoku Blast with a 2:1 physical-to-logical display ratio:
-    // the lifted piece moves two screen pixels for each pixel of finger motion.
+    // Measured for Woodoku Blast on the 2:1 physical-to-logical display.
+    private const val HORIZONTAL_GAIN = 11f / 6f
+    private const val VERTICAL_GAIN = 2f
+
     fun target(
         grabX: Float, grabY: Float,
         boardX: Float, boardY: Float, cell: Float,
@@ -14,7 +16,7 @@ internal object WoodokuPlacement {
         val liftedCenterY = trayCenterY - (height + 2f) * cell
         val targetX = boardX + (x + width / 2f) * cell
         val targetY = boardY + (y + height / 2f) * cell
-        return (grabX + (targetX - trayCenterX) / 2f) to
-            (grabY + (targetY - liftedCenterY) / 2f)
+        return (grabX + (targetX - trayCenterX) / HORIZONTAL_GAIN) to
+            (grabY + (targetY - liftedCenterY) / VERTICAL_GAIN)
     }
 }

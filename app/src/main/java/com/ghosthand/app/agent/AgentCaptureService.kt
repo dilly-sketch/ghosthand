@@ -42,7 +42,7 @@ class AgentCaptureService : Service() {
         if (code != 0 && data != null) {
             AgentBus.frame.value = null
             try {
-                val newCaster = ScreenCaster(this)
+                val newCaster = caster ?: ScreenCaster(this)
                 newCaster.start(code, data) { bmp -> AgentBus.push(bmp) }
                 caster = newCaster
                 AgentBus.casterActive = true
