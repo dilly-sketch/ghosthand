@@ -112,7 +112,7 @@ object GameGeometry {
             return selected
         }
 
-        val topLo = (h * 0.22f).toInt().coerceAtLeast(3)
+        val topLo = (h * 0.18f).toInt().coerceAtLeast(3)
         val topHi = (h * 0.45f).toInt().coerceAtMost(h - 3)
         val bottomLo = (h * 0.58f).toInt().coerceAtLeast(3)
         val bottomHi = (h * 0.78f).toInt().coerceAtMost(h - 3)
@@ -194,6 +194,9 @@ object GameGeometry {
 
                 val rails = findVerticalRails(top, bottom) ?: continue
                 val width = (rails.right - rails.left).toFloat()
+                // A strong internal row can otherwise beat the actual top
+                // frame even though its rectangle is visibly non-square.
+                if (abs(width - height) > width * 0.08f) continue
                 val horizontalScore =
                     topStrength + bottomStrength - abs(height - targetSide) * 0.10f
                 // Explicitly prefer a square perimeter. This rejects a
