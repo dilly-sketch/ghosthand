@@ -43,7 +43,6 @@ class Agent(
     private data class Adj(val x: Float, val y: Float)
 
     private val learned = HashMap<Pair<Int, Int>, Adj>()
-    private val woodokuLearned = HashMap<Pair<Int, Int>, Adj>()
 
     suspend fun loop(frame: () -> Bitmap?) {
         onStatus("Waiting for screen…")
@@ -182,13 +181,10 @@ class Agent(
                 m.x, m.y, piece.w, piece.h, piece.anchorCellX, piece.anchorCellY
             )
         } else null
-        val base = if (woodokuHalfResolution) woodokuLearned[key] ?: Adj(0f, 0f)
-            else adjFor(piece)
+        val base = if (woodokuHalfResolution) Adj(0f, 0f) else adjFor(piece)
 
-        // attempt 0 uses the learned offset. If the game rejects the drop (grid
-        // unchanged) the same move is retried with the aim nudged, so a wrong
-        // starting guess is found instead of pausing forever.
-        val totalAttempts = PROBES.size + 1
+        // Woodoku pauses instead of probing other positions after an unconfirmed drop.
+        val totalAttempts = if (woodokuHalfResolution) 1 else PROBES.size + 1
         for (attempt in 0 until totalAttempts) {
             val probe = if (attempt == 0) 0f to 0f else PROBES[attempt - 1]
             val gain = if (woodokuHalfResolution) 2f else 1f
@@ -219,25 +215,34 @@ class Agent(
             )
             motor.idle(700)
 
-            val after = settledGrid(frame, geo)
+            val after = settledGrid(frame, geo, requireStable = woodokuHalfResolution)
             if (after == null) {
                 stopOnFailedPlacement = true
                 onStatus("Can't re-read board — paused")
                 return true
             }
-            if (gridsEqual(reading.grid, after)) continue // rejected; nudge and retry
+            if (gridsEqual(reading.grid, after)) continue
 
-            val landing = findLanding(solver, reading.grid, after, piece, m.x, m.y, geo.cols, geo.rows)
+            val landing = findLanding(
+                solver, reading.grid, after, piece, m.x, m.y, geo.cols, geo.rows,
+                woodokuHalfResolution
+            )
             if (landing == null) {
-                onStatus("Placed (landing unclear)")
+                if (woodokuHalfResolution) {
+                    stopOnFailedPlacement = true
+                    onStatus("Landing unclear — paused")
+                } else {
+                    onStatus("Placed (landing unclear)")
+                }
             } else if (landing.first == 0 && landing.second == 0) {
-                (if (woodokuHalfResolution) woodokuLearned else learned)[key] = adj
+                if (!woodokuHalfResolution) learned[key] = adj
                 onStatus("Placed on target")
+            } else if (woodokuHalfResolution) {
+                stopOnFailedPlacement = true
+                onStatus("Off target — paused")
             } else {
                 // It landed (dx, dy) cells away from the intent; move the aim the other way.
-                val gain = if (woodokuHalfResolution) 2f else 1f
-                (if (woodokuHalfResolution) woodokuLearned else learned)[key] =
-                    Adj(adj.x - landing.first / gain, adj.y - landing.second / gain)
+                learned[key] = Adj(adj.x - landing.first, adj.y - landing.second)
                 onStatus("Off by ${fmt(landing.first)},${fmt(landing.second)}; adjusted")
             }
             delay(300)
@@ -245,7 +250,8 @@ class Agent(
         }
 
         stopOnFailedPlacement = true
-        onStatus("Drop rejected ${totalAttempts}x — paused")
+        onStatus(if (woodokuHalfResolution) "Drop unconfirmed — paused"
+            else "Drop rejected ${totalAttempts}x — paused")
         return true
     }
 
@@ -279,7 +285,7 @@ class Agent(
     /**
      * Find the (dx, dy) shift, relative to the intended top-left cell, at which
      * placing the piece on the old board (including line clears) reproduces the
-     * new board. Prefers the smallest shift. Null when nothing matches.
+     * new board. Woodoku requires a unique match; other games prefer the smallest shift.
      */
     private fun findLanding(
         solver: BlockSolver,
@@ -289,8 +295,13 @@ class Agent(
         intendedX: Int,
         intendedY: Int,
         cols: Int,
-        rows: Int
+        rows: Int,
+        woodokuBlast: Boolean
     ): Pair<Int, Int>? {
+        if (woodokuBlast) {
+            return WoodokuLanding.findUnique(before, after, piece.cells, piece.w, piece.h)
+                ?.let { (x, y) -> x - intendedX to y - intendedY }
+        }
         var best: Pair<Int, Int>? = null
         var bestDist = Int.MAX_VALUE
         for (dx in -5..5) for (dy in -5..5) {
@@ -309,7 +320,11 @@ class Agent(
     }
 
     /** Re-read the board until two consecutive reads agree (animations finished). */
-    private suspend fun settledGrid(frame: () -> Bitmap?, geo: GameGeometry.Geo): Array<BooleanArray>? {
+    private suspend fun settledGrid(
+        frame: () -> Bitmap?,
+        geo: GameGeometry.Geo,
+        requireStable: Boolean
+    ): Array<BooleanArray>? {
         var previous: Array<BooleanArray>? = null
         var latest: Array<BooleanArray>? = null
         for (i in 0 until 8) {
@@ -321,7 +336,7 @@ class Agent(
             previous = grid
             latest = grid
         }
-        return latest
+        return if (requireStable) null else latest
     }
 
     private fun fmt(v: Int): String = if (v > 0) "+$v" else v.toString()
