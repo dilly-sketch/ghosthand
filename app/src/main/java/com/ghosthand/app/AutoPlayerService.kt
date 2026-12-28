@@ -70,9 +70,15 @@ class AutoPlayerService : AccessibilityService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var playJob: Job? = null
     private var activePickSession: Int? = null
+    @Volatile private var foregroundPackage: String? = null
 
     override fun onServiceConnected() { super.onServiceConnected(); instance = this }
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        val name = event?.packageName?.toString() ?: return
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && name != packageName) {
+            foregroundPackage = name
+        }
+    }
     override fun onInterrupt() {}
 
     override fun onDestroy() {
@@ -287,6 +293,20 @@ class AutoPlayerService : AccessibilityService() {
                 // when Android has centered/letterboxed an app-only capture or
                 // when the Fold changed panels after capture began.
                 return relativeError <= 0.015f
+            }
+            override fun usesWoodokuBlastHalfResolution(): Boolean {
+                if (foregroundPackage != "com.tripledot.blockbash") return false
+                val display = getSystemService(DisplayManager::class.java)
+                    .getDisplay(Display.DEFAULT_DISPLAY) ?: return false
+                val (width, height) = screen()
+                if (width <= 0 || height <= 0) return false
+                val mode = display.mode
+                val rotated = display.rotation == android.view.Surface.ROTATION_90 ||
+                    display.rotation == android.view.Surface.ROTATION_270
+                val physicalWidth = if (rotated) mode.physicalHeight else mode.physicalWidth
+                val physicalHeight = if (rotated) mode.physicalWidth else mode.physicalHeight
+                return physicalWidth.toFloat() / width in 1.95f..2.05f &&
+                    physicalHeight.toFloat() / height in 1.95f..2.05f
             }
             override suspend fun idle(ms: Long) = delay(ms)
         }

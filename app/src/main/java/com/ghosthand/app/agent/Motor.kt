@@ -12,4 +12,6 @@ interface Motor {
      * before a bad coordinate transform can send pieces off the board.
      */
     fun isFrameAligned(frameWidth: Int, frameHeight: Int): Boolean = true
+
+    fun usesWoodokuBlastHalfResolution(): Boolean = false
 }

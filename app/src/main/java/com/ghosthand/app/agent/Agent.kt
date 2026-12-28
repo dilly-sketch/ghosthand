@@ -29,9 +29,9 @@ class Agent(
     private var verifyFailures = 0
 
     /**
-     * Where the finger must be, relative to the CENTER of the piece's target
-     * bounding box, for the game to put the piece on the intended cells. Units
-     * are board cells (+x right, +y down).
+     * Where the finger must be relative to the target cell of the grabbed tile
+     * for the game to put the piece on the intended cells. Units are board
+     * cells (+x right, +y down).
      *
      * The game enlarges a piece when it is picked up and floats it away from
      * the finger, so "grabbed tile lands under the finger" is not true. The
@@ -41,6 +41,7 @@ class Agent(
     private data class Adj(val x: Float, val y: Float)
 
     private val learned = HashMap<Pair<Int, Int>, Adj>()
+    private val woodokuLearned = HashMap<Pair<Int, Int>, Adj>()
 
     suspend fun loop(frame: () -> Bitmap?) {
         onStatus("Waiting for screen…")
@@ -162,11 +163,20 @@ class Agent(
         val grabX = if (piece.grabX.isFinite()) piece.grabX else traySlot(reading, m.pieceIdx).first
         val grabY = if (piece.grabY.isFinite()) piece.grabY else traySlot(reading, m.pieceIdx).second
 
-        // Intended location: center of the piece's bounding box on the board.
+        // Aim the grabbed tile at its corresponding target cell. The game may
+        // lift the selected piece away from the finger; adj accounts for that.
         val cell = geo.cell.toFloat()
-        val centerX = geo.ox + (m.x + piece.w / 2f) * cell
-        val centerY = geo.oy + (m.y + piece.h / 2f) * cell
-        val base = adjFor(piece)
+        val anchorX = geo.ox + (m.x + piece.anchorCellX + 0.5f) * cell
+        val anchorY = geo.oy + (m.y + piece.anchorCellY + 0.5f) * cell
+        val woodokuHalfResolution = motor.usesWoodokuBlastHalfResolution()
+        val woodokuTarget = if (woodokuHalfResolution) {
+            WoodokuPlacement.target(
+                grabX, grabY, geo.ox.toFloat(), geo.oy.toFloat(), cell,
+                m.x, m.y, piece.w, piece.h, piece.anchorCellX, piece.anchorCellY
+            )
+        } else null
+        val base = if (woodokuHalfResolution) woodokuLearned[key] ?: Adj(0f, 0f)
+            else adjFor(piece)
 
         // attempt 0 uses the learned offset. If the game rejects the drop (grid
         // unchanged) the same move is retried with the aim nudged, so a wrong
@@ -175,8 +185,18 @@ class Agent(
         for (attempt in 0 until totalAttempts) {
             val probe = if (attempt == 0) 0f to 0f else PROBES[attempt - 1]
             val adj = Adj(base.x + probe.first, base.y + probe.second)
-            val dropX = (centerX + adj.x * cell).coerceIn(2f, reading.bmpW - 3f)
-            val dropY = (centerY + adj.y * cell).coerceIn(2f, reading.bmpH - 3f)
+            val rawX = (woodokuTarget?.first ?: anchorX) + adj.x * cell
+            val rawY = (woodokuTarget?.second ?: anchorY) + adj.y * cell
+            if (woodokuHalfResolution &&
+                (rawX < reading.bmpW * 0.01f || rawX > reading.bmpW * 0.99f ||
+                    rawY < reading.bmpH * 0.01f || rawY > reading.bmpH * 0.99f)
+            ) {
+                stopOnFailedPlacement = true
+                onStatus("Drop outside screen — paused")
+                return true
+            }
+            val dropX = rawX.coerceIn(2f, reading.bmpW - 3f)
+            val dropY = rawY.coerceIn(2f, reading.bmpH - 3f)
 
             onStatus("Plan p${m.pieceIdx + 1} -> c${m.x + 1} r${m.y + 1} #${attempt + 1}")
             motor.drag(
@@ -198,11 +218,13 @@ class Agent(
             if (landing == null) {
                 onStatus("Placed (landing unclear)")
             } else if (landing.first == 0 && landing.second == 0) {
-                learned[key] = adj
+                (if (woodokuHalfResolution) woodokuLearned else learned)[key] = adj
                 onStatus("Placed on target")
             } else {
                 // It landed (dx, dy) cells away from the intent; move the aim the other way.
-                learned[key] = Adj(adj.x - landing.first, adj.y - landing.second)
+                val gain = if (woodokuHalfResolution) 2f else 1f
+                (if (woodokuHalfResolution) woodokuLearned else learned)[key] =
+                    Adj(adj.x - landing.first / gain, adj.y - landing.second / gain)
                 onStatus("Off by ${fmt(landing.first)},${fmt(landing.second)}; adjusted")
             }
             delay(300)
@@ -338,7 +360,7 @@ class Agent(
             android.graphics.Color.green(c) + android.graphics.Color.blue(c)) / 3
 
     private companion object {
-        // Starting guess: finger about two cells below the piece's center
+        // Starting guess: finger about two cells below the target anchor
         // (the game lifts the dragged piece above the finger). Replaced by
         // what is observed after the first placement.
         const val PRIOR_X = 0f
